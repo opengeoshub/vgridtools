@@ -113,14 +113,31 @@ def _download_dggrid9_portable(folder: str) -> str:
     if actual != checksum:
         raise ValueError(f"checksum of {asset} does not match: {actual} != {checksum}")
 
+    dest_root = dest.resolve()
+
+    def _validated_target(member_name: str) -> Path:
+        member_path = Path(member_name)
+        if member_path.is_absolute() or ".." in member_path.parts:
+            raise ValueError(f"unsafe archive member path: {member_name}")
+        target = (dest_root / member_path).resolve()
+        if os.path.commonpath([str(dest_root), str(target)]) != str(dest_root):
+            raise ValueError(f"archive member escapes destination: {member_name}")
+        return target
+
     if str(archive_path).endswith(".zip"):
         with zipfile.ZipFile(archive_path) as archive:
             names = archive.namelist()
-            archive.extractall(dest)
+            for member in archive.infolist():
+                _validated_target(member.filename)
+                archive.extract(member, dest_root)
     else:
         with tarfile.open(archive_path, "r:gz") as archive:
             names = archive.getnames()
-            archive.extractall(dest)
+            for member in archive.getmembers():
+                if member.issym() or member.islnk():
+                    raise ValueError(f"unsafe archive member type: {member.name}")
+                _validated_target(member.name)
+                archive.extract(member, dest_root)
 
     for name in names:
         if Path(name).name in ("dggrid", "dggrid.exe"):

@@ -447,7 +447,7 @@ class LatLon2DGGSWidget(QDockWidget, FORM_CLASS):
         self.marker.setStrokeColor(settings.markerColor)
         self.marker.setWidth(settings.markerWidth)
         self.marker.setIconSize(settings.markerSize)
-        self.marker.setIcon(QgsRubberBand.ICON_CROSS)
+        self.marker.setIcon(QgsRubberBand.IconType.ICON_CROSS)
 
         self.h3_marker = QgsRubberBand(self.canvas, QgsWkbTypes.GeometryType.PolygonGeometry)
         self.h3_marker.setStrokeColor(settings.markerColor)
