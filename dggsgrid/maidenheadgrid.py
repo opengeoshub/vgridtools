@@ -130,7 +130,6 @@ class MaidenheadGrid(QObject):
                         min_lon_maiden,
                         max_lat_maiden,
                         max_lon_maiden,
-                        _,
                     ) = maidenhead.maidenGrid(maidenhead_id)
 
                     # Define the polygon based on the bounding box

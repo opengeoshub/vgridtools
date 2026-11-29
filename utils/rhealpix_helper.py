@@ -17,8 +17,17 @@ def resolve_rhealpix_n_side(N_side=None) -> int:
     return validate_rhealpix_n_side(int(N_side))
 
 
-def get_plugin_rhealpix_dggs(N_side=None):
-    """Build native rHEALPix DGGS using plugin settings when N_side is omitted."""
-    from vgrid.utils.io import get_rhealpix_dggs
+def get_plugin_rhealpix_dggs(N_side=None, north_square: int = 1, south_square: int = 3):
+    """Build native rHEALPix DGGS using plugin settings when N_side is omitted.
 
-    return get_rhealpix_dggs(N_side=resolve_rhealpix_n_side(N_side))
+    Defaults match vgrid (``north_square=1``, ``south_square=3``).
+    """
+    from rhealpixdggs.dggs import RHEALPixDGGS
+    from rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
+
+    return RHEALPixDGGS(
+        ellipsoid=WGS84_ELLIPSOID,
+        north_square=north_square,
+        south_square=south_square,
+        N_side=resolve_rhealpix_n_side(N_side),
+    )

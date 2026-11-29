@@ -344,7 +344,7 @@ class CellID2DGGS(QgsProcessingFeatureBasedAlgorithm):
                 if self.split_antimeridian:
                     feedback.reportError(
                         f"Split at Antimeridian is not supported for DGGRID {self._dggrid_type_name} "
-                        "due to the current DGGRIDv8 bugs. "
+                        "in QGIS. "
                         "Disable Split at Antimeridian or choose another DGGS type."
                     )
                     return False

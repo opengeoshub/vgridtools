@@ -81,17 +81,7 @@ class RhealpixGrid(QObject):
                 rhealpix_cells = rhealpix_dggs.grid(resolution)
                 for rhealpix_cell in rhealpix_cells:
                     rhealpix_id = str(rhealpix_cell)
-                    # Apply antimeridian fix if requested
-                    if settings.splitAntimeridian:
-                        cell_polygon = rhealpix2geo(
-                            rhealpix_id, fix_antimeridian="split",
-                            N_side=N_side,
-                        )
-                    else:
-                        cell_polygon = rhealpix2geo(
-                            rhealpix_id, fix_antimeridian="shift_east",
-                            N_side=N_side,
-                        )
+                    cell_polygon = rhealpix2geo(rhealpix_id, N_side=N_side)
                     # cell_geom = QgsGeometry.fromWkt(cell_polygon.wkt)
                     # if epsg4326 != canvas_crs:
                     #     trans = QgsCoordinateTransform(
@@ -149,17 +139,7 @@ class RhealpixGrid(QObject):
                     resolution, seed_point, plane=False
                 )
                 seed_cell_id = str(seed_cell)
-                # Apply antimeridian fix if requested for intersection check
-                if settings.splitAntimeridian:
-                    seed_cell_polygon = rhealpix2geo(
-                        seed_cell_id, fix_antimeridian="split",
-                        N_side=N_side,
-                    )
-                else:
-                    seed_cell_polygon = rhealpix2geo(
-                        seed_cell_id, fix_antimeridian="shift_east",
-                        N_side=N_side,
-                    )
+                seed_cell_polygon = rhealpix2geo(seed_cell_id, N_side=N_side)
 
                 cells_to_draw_ids = set()
 
@@ -182,17 +162,7 @@ class RhealpixGrid(QObject):
                             continue
                         covered_ids.add(current_id)
 
-                        # Apply antimeridian fix if requested for intersection check
-                        if settings.splitAntimeridian:
-                            cell_polygon = rhealpix2geo(
-                                current_id, fix_antimeridian="split",
-                                N_side=N_side,
-                            )
-                        else:
-                            cell_polygon = rhealpix2geo(
-                                current_id, fix_antimeridian="shift_east",
-                                N_side=N_side,
-                            )
+                        cell_polygon = rhealpix2geo(current_id, N_side=N_side)
 
                         if cell_polygon.intersects(extent_bbox):
                             # Store for later drawing (no double conversion)
@@ -206,7 +176,6 @@ class RhealpixGrid(QObject):
                                     queue.append(neighbor)
 
                 # Draw collected cells (no double conversion)
-                # Note: fix_antimeridian already applied when creating polygon in BFS loop
                 for cell_id in cells_to_draw_ids:
                     # Use stored polygon (should always be available)
                     cell_polygon = intersecting_cells[cell_id]

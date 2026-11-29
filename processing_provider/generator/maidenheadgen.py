@@ -241,7 +241,6 @@ class MaidenheadGen(QgsProcessingAlgorithm):
                         min_lon_maiden,
                         max_lat_maiden,
                         max_lon_maiden,
-                        _,
                     ) = maidenhead.maidenGrid(maidenhead_id)
                     # Define the polygon based on the bounding box
                     cell_polygon = Polygon(
@@ -321,7 +320,6 @@ class MaidenheadGen(QgsProcessingAlgorithm):
                         min_lon_maiden,
                         max_lat_maiden,
                         max_lon_maiden,
-                        _,
                     ) = maidenhead.maidenGrid(maidenhead_id)
 
                     cell_polygon = Polygon(

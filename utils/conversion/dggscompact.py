@@ -15,7 +15,6 @@ import a5
 
 from ..rhealpix_helper import get_plugin_rhealpix_dggs, resolve_rhealpix_n_side
 from vgrid.utils.io import rhealpix_cell_from_id
-from vgrid.dggs.rhealpixdggs.ellipsoids import WGS84_ELLIPSOID
 from vgrid.utils.constants import DGGAL_TYPES
 from dggal import *
 import platform
@@ -74,7 +73,6 @@ from ..antimeridian_helper import (
 from ..binning.bin_helper import agg_field_type, qgs_attribute_value
 
 geod = Geod(ellps="WGS84")
-E = WGS84_ELLIPSOID
 
 
 def prepare_qgis_compact_bags(layer, id_field, agg=None, numeric_col=None):

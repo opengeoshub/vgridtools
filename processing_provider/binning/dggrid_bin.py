@@ -237,7 +237,7 @@ class DGGRIDBin(QgsProcessingFeatureBasedAlgorithm):
         if self.dggs_type in DGGRID_TYPES_NO_ANTIMERIDIAN:
             if self.split_antimeridian:
                 feedback.reportError(
-                    f"Split at Antimeridian is not supported for {self.dggs_type} due to the current DGGRIDv8 bugs. "
+                    f"Split at Antimeridian is not supported for {self.dggs_type} in QGIS. "
                     "Disable Split at Antimeridian or choose another DGGS type."
                 )
                 return False

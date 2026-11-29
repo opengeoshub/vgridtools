@@ -26,7 +26,6 @@ from qgis.core import (  # type: ignore
     QgsProcessingParameterNumber,
     QgsProcessingException,
     QgsProcessingParameterFeatureSink,
-    QgsProcessingParameterBoolean,
     QgsProcessingAlgorithm,
     QgsFields,
     QgsField,
@@ -68,8 +67,6 @@ from ...utils.generator_helper import (
 class rHEALPixGen(QgsProcessingAlgorithm):
     EXTENT = "EXTENT"
     RESOLUTION = "RESOLUTION"
-    SHIFT_ANTIMERIDIAN = "SHIFT_ANTIMERIDIAN"
-    SPLIT_ANTIMERIDIAN = "SPLIT_ANTIMERIDIAN"
     OUTPUT = "OUTPUT"
 
     LOC = QgsApplication.locale()[:2]
@@ -155,20 +152,6 @@ class rHEALPixGen(QgsProcessingAlgorithm):
         )
         self.addParameter(param)
 
-        param = QgsProcessingParameterBoolean(
-            self.SHIFT_ANTIMERIDIAN,
-            self.tr("Shift at Antimeridian"),
-            defaultValue=True,
-        )
-        self.addParameter(param)
-
-        param = QgsProcessingParameterBoolean(
-            self.SPLIT_ANTIMERIDIAN,
-            self.tr("Split at Antimeridian"),
-            defaultValue=False,
-        )
-        self.addParameter(param)
-
         add_cell_metrics_parameter(self)
 
         param = QgsProcessingParameterFeatureSink(self.OUTPUT, "rHEALPix")
@@ -181,12 +164,6 @@ class rHEALPixGen(QgsProcessingAlgorithm):
         self.rhealpix_dggs = get_plugin_rhealpix_dggs(self.N_side)
         # Get the extent parameter
         self.canvas_extent = self.parameterAsExtent(parameters, self.EXTENT, context)
-        self.shift_antimeridian = self.parameterAsBoolean(
-            parameters, self.SHIFT_ANTIMERIDIAN, context
-        )
-        self.split_antimeridian = self.parameterAsBoolean(
-            parameters, self.SPLIT_ANTIMERIDIAN, context
-        )
         if self.resolution > 5 and (
             self.canvas_extent is None or self.canvas_extent.isEmpty()
         ):
@@ -243,16 +220,7 @@ class rHEALPixGen(QgsProcessingAlgorithm):
                 self.resolution, seed_point, plane=False
             )
             seed_cell_id = str(seed_cell)  # Unique identifier for the current cell
-            # Apply antimeridian fix if requested
-            if self.shift_antimeridian:
-                seed_cell_polygon = rhealpix2geo(
-                    seed_cell_id, fix_antimeridian="shift_east",
-                    N_side=self.N_side,
-                )
-            elif self.split_antimeridian:
-                seed_cell_polygon = rhealpix2geo(seed_cell_id, fix_antimeridian="split", N_side=self.N_side)
-            else:
-                seed_cell_polygon = rhealpix2geo(seed_cell_id, N_side=self.N_side)
+            seed_cell_polygon = rhealpix2geo(seed_cell_id, N_side=self.N_side)
 
             if seed_cell_polygon.contains(extent_bbox):
                 num_edges = 4
@@ -299,19 +267,7 @@ class rHEALPixGen(QgsProcessingAlgorithm):
                     # Add current cell to the covered set
                     covered_cells.add(current_cell_id)
 
-                    # Apply antimeridian fix if requested (apply once during BFS)
-                    if self.shift_antimeridian:
-                        cell_polygon = rhealpix2geo(
-                            current_cell_id, fix_antimeridian="shift_east",
-                            N_side=self.N_side,
-                        )
-                    elif self.split_antimeridian:
-                        cell_polygon = rhealpix2geo(
-                            current_cell_id, fix_antimeridian="split",
-                            N_side=self.N_side,
-                        )
-                    else:
-                        cell_polygon = rhealpix2geo(current_cell_id, N_side=self.N_side)
+                    cell_polygon = rhealpix2geo(current_cell_id, N_side=self.N_side)
 
                     # Skip cells that do not intersect the bounding box
                     if cell_polygon.intersects(extent_bbox):
@@ -334,7 +290,6 @@ class rHEALPixGen(QgsProcessingAlgorithm):
                         break
 
                 # Process only intersecting cells (no double conversion)
-                # Note: fix_antimeridian already applied when creating polygon in BFS loop
                 for idx, (cell_id, (cell, cell_polygon)) in enumerate(
                     intersecting_cells.items()
                 ):
@@ -381,16 +336,7 @@ class rHEALPixGen(QgsProcessingAlgorithm):
                 feedback.setProgress(progress)
 
                 rhealpix_id = str(cell)
-                # Apply antimeridian fix if requested
-                if self.shift_antimeridian:
-                    cell_polygon = rhealpix2geo(
-                        rhealpix_id, fix_antimeridian="shift_east",
-                        N_side=self.N_side,
-                    )
-                elif self.split_antimeridian:
-                    cell_polygon = rhealpix2geo(rhealpix_id, fix_antimeridian="split", N_side=self.N_side)
-                else:
-                    cell_polygon = rhealpix2geo(rhealpix_id, N_side=self.N_side)
+                cell_polygon = rhealpix2geo(rhealpix_id, N_side=self.N_side)
 
                 cell_geometry = QgsGeometry.fromWkt(cell_polygon.wkt)
 

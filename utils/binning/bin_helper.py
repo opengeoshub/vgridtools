@@ -507,15 +507,14 @@ def dggrid_gdf_to_memory_layer(
     provider.addAttributes(fields)
     layer.updateFields()
 
-    id_source = "global_id" if "global_id" in dggrid_gdf.columns else None
-    if id_source is None:
-        for col in ("name", "seqnum"):
-            if col in dggrid_gdf.columns:
-                id_source = col
-                break
+    id_source = None
+    for col in ("name", "seqnum", "global_id"):
+        if col in dggrid_gdf.columns:
+            id_source = col
+            break
     if id_source is None:
         raise QgsProcessingException(
-            "DGGRID grid output has no cell ID column (global_id, name, seqnum)."
+            "DGGRID grid output has no cell ID column (name, seqnum, global_id)."
         )
 
     features = []
@@ -568,7 +567,7 @@ def generate_dggrid_grid_qgis(
 
     from ...settings import settings
     from ..dggrid_instance import (
-        _ensure_dggrid_global_id_column,
+        _ensure_dggrid_name_column,
         build_dggrid_options,
         generate_grid_qgis,
         get_plugin_dggrid_instance,
@@ -616,7 +615,7 @@ def generate_dggrid_grid_qgis(
         layer = QgsVectorLayer("Polygon?crs=EPSG:4326", "dggrid_bin_grid", "memory")
         return layer
 
-    dggrid_gdf, _ = _ensure_dggrid_global_id_column(dggrid_gdf)
+    dggrid_gdf, _ = _ensure_dggrid_name_column(dggrid_gdf)
     return dggrid_gdf_to_memory_layer(
         dggrid_gdf,
         id_col,
@@ -813,7 +812,7 @@ def normalize_antimeridian_options(
             if split_antimeridian:
                 feedback.reportError(
                     f"Split at Antimeridian is not supported for DGGRID {dggrid_type_name} "
-                    "due to the current DGGRIDv8 bugs. "
+                    "in QGIS. "
                     "Disable Split at Antimeridian or choose another DGGS type."
                 )
                 return None

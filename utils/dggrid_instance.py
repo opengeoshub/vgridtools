@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Resolve DGGRID executable and create a configured DGGRIDv8 instance for QGIS."""
+"""Resolve DGGRID executable and create a configured DGGRIDv9 instance for QGIS."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import requests
-from dggrid4py import DGGRIDv8, tool
+from dggrid4py import DGGRIDv9, tool
 from qgis.core import QgsProcessingException
 
 _PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,7 +29,7 @@ DGGRID_TYPES_NO_ANTIMERIDIAN = frozenset(
     }
 )
 
-# DGGRID v8.43 accepts shapefile_id_field_length only in 1..50 (default 11).
+# DGGRID accepts shapefile_id_field_length only in 1..50 (default 11).
 _DGGRID_SHAPEFILE_ID_FIELD_LENGTH_MAX = 50
 
 
@@ -37,7 +37,7 @@ def build_dggrid_options(densification):
     """Extra kwargs for ``grid_cell_polygons_for_extent`` (densification, shapefile DBF width)."""
     return {
         "densification": densification,
-        # Default 11 is too short for GEO, Z7_STRING, etc.; 50 is the DGGRID v8.43 maximum.
+        # Default 11 is too short for GEO and HIERNDX; 50 is the DGGRID maximum.
         "shapefile_id_field_length": _DGGRID_SHAPEFILE_ID_FIELD_LENGTH_MAX,
     }
 
@@ -45,7 +45,7 @@ def build_dggrid_options(densification):
 def patch_dggrid_output_extras(dggrid_instance) -> None:
     """
     dggrid4py only writes ``output_extra_fields`` keys into the metafile.
-    Register ``shapefile_id_field_length`` within the DGGRID v8.43 allowed range.
+    Register ``shapefile_id_field_length`` within the DGGRID allowed range.
     """
     if getattr(dggrid_instance, "_vgrid_output_extras_patched", False):
         return
@@ -59,21 +59,6 @@ def patch_dggrid_output_extras(dggrid_instance) -> None:
     dggrid_instance._vgrid_output_extras_patched = True
 
 
-# dggrid4py 0.3.2 shipped portable binaries on its GitHub release; 0.5.3+ points
-# Windows to DGGRID v8.43b (required for DGGRIDv8). Linux/mac URLs unchanged in 0.5.3.
-_PORTABLE_RELEASE_032 = (
-    "https://github.com/allixender/dggrid4py/releases/download/v0.3.2"
-)
-_PORTABLE_URLS = {
-    "linux-aarch64": f"{_PORTABLE_RELEASE_032}/dggrid-linux-aarch-gnu",
-    "linux-x86_64": f"{_PORTABLE_RELEASE_032}/dggrid-linux-x64",
-    "darwin-arm64": f"{_PORTABLE_RELEASE_032}/dggrid-macos-aarch",
-    "windows-amd64": (
-        "https://github.com/allixender/DGGRID/releases/download/v8.43b-1/dggrid-windows.exe"
-    ),
-}
-
-
 def dggrid_work_dir() -> str:
     """Writable folder for DGGRID download and temp files (QGIS-safe substitute for '.')."""
     os.makedirs(_DGGRID_DIR, exist_ok=True)
@@ -85,94 +70,74 @@ def _platform_key() -> str:
     return f"{uname.system.lower()}-{uname.machine.lower()}"
 
 
-def _portable_download_url() -> str:
-    key = _platform_key()
-    url = _PORTABLE_URLS.get(key)
-    if not url:
-        raise QgsProcessingException(
-            f"No portable DGGRID build is available for {key}."
-        )
-    return url
+def _download_dggrid9_portable(folder: str) -> str:
+    """Download the DGGRID 9.1 portable archive with requests and unpack ``dggrid``."""
+    import hashlib
+    import stat
+    import tarfile
+    import zipfile
 
+    from dggrid4py.tool import CHECKSUMS_FILE, PORTABLES_URL, portable_asset_name, portable_release
 
-def _find_cached_executable(folder: str) -> str | None:
-    """Return newest dggrid* binary in *folder* (handles 0.3.2 and 0.5.3 filenames)."""
-    if not os.path.isdir(folder):
-        return None
-    candidates = []
-    for name in os.listdir(folder):
-        path = os.path.join(folder, name)
-        if not os.path.isfile(path) or os.path.getsize(path) == 0:
-            continue
-        low = name.lower()
-        if low.startswith("dggrid") and (
-            low.endswith(".exe")
-            or low.startswith("dggrid-linux")
-            or low.startswith("dggrid-macos")
-        ):
-            candidates.append(path)
-    if not candidates:
-        return None
-    return os.path.abspath(max(candidates, key=os.path.getmtime))
+    release = portable_release("stable")
+    asset = portable_asset_name()
+    dest = Path(folder) / release
+    dest.mkdir(parents=True, exist_ok=True)
 
+    sums = requests.get(f"{PORTABLES_URL}/{release}/{CHECKSUMS_FILE}", timeout=60)
+    sums.raise_for_status()
+    checksum = None
+    for line in sums.text.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1].lstrip("*") == asset:
+            checksum = parts[0].lower()
+            break
+    if not checksum:
+        raise ValueError(f"no checksum for {asset} in DGGRID portable release {release}")
 
-def _download_portable_executable_fallback(folder: str) -> str:
-    """Reliable download when ``tool.get_portable_executable`` fails (common on Windows/QGIS)."""
-    url = _portable_download_url()
-    local_path = os.path.join(folder, url.rsplit("/", 1)[-1])
-    tmp_path = local_path + ".part"
-
-    if os.path.exists(tmp_path):
-        try:
-            os.remove(tmp_path)
-        except OSError:
-            pass
-
-    response = requests.get(url, stream=True, timeout=300)
-    response.raise_for_status()
-
-    try:
-        with open(tmp_path, "wb") as handle:
+    archive_path = dest / asset
+    with requests.get(
+        f"{PORTABLES_URL}/{release}/{asset}", stream=True, timeout=300
+    ) as response:
+        response.raise_for_status()
+        with open(archive_path, "wb") as handle:
             for chunk in response.iter_content(chunk_size=65536):
                 if chunk:
                     handle.write(chunk)
-        os.replace(tmp_path, local_path)
-    except Exception:
-        if os.path.exists(tmp_path):
-            try:
-                os.remove(tmp_path)
-            except OSError:
-                pass
-        raise
 
-    return os.path.abspath(local_path)
+    digest = hashlib.sha256()
+    with open(archive_path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    actual = digest.hexdigest()
+    if actual != checksum:
+        raise ValueError(f"checksum of {asset} does not match: {actual} != {checksum}")
+
+    if str(archive_path).endswith(".zip"):
+        with zipfile.ZipFile(archive_path) as archive:
+            names = archive.namelist()
+            archive.extractall(dest)
+    else:
+        with tarfile.open(archive_path, "r:gz") as archive:
+            names = archive.getnames()
+            archive.extractall(dest)
+
+    for name in names:
+        if Path(name).name in ("dggrid", "dggrid.exe"):
+            executable = dest / name
+            executable.chmod(executable.stat().st_mode | stat.S_IEXEC)
+            return str(executable.resolve())
+    raise ValueError(f"no dggrid executable found in {asset}")
 
 
 def get_portable_executable(feedback=None) -> str:
     """
-    Download or reuse the portable DGGRID binary.
+    Download or reuse the portable DGGRID 9.1 binary.
 
-    Uses ``tool.get_portable_executable`` like vgrid/notebook, with *folder* set to
-    the plugin ``dggrid/`` directory instead of ``'.'`` (not writable under QGIS).
+    ``DGGRIDv9`` requires DGGRID 9.1 or newer. The archive comes from the dggrid4py
+    stable portable line and is stored under the plugin ``dggrid/`` directory.
     """
     folder = dggrid_work_dir()
-    cached = _find_cached_executable(folder)
-
-    if cached:
-        # dggrid4py 0.5.3 + DGGRIDv8 need DGGRID 8 (dggrid-windows.exe), not v0.3.2 x64 build.
-        if _platform_key() == "windows-amd64" and cached.lower().endswith(
-            "dggrid-windows-x64.exe"
-        ):
-            if feedback:
-                feedback.pushInfo(
-                    "Replacing legacy v0.3.2 portable binary with DGGRID v8.43b..."
-                )
-            cached = None
-        else:
-            if feedback:
-                feedback.pushInfo(f"Using cached DGGRID executable: {cached}")
-            return cached
-
     if feedback:
         try:
             import dggrid4py
@@ -181,31 +146,28 @@ def get_portable_executable(feedback=None) -> str:
         except Exception:
             version = "unknown"
         feedback.pushInfo(
-            f"Downloading portable DGGRID to {folder} (dggrid4py {version})..."
+            f"Resolving portable DGGRID 9.1 in {folder} (dggrid4py {version})..."
         )
 
-    # On Windows/QGIS, dggrid4py's downloader often hits [Errno 9]; use fallback first.
-    if _platform_key() == "windows-amd64":
+    # On Windows/QGIS, dggrid4py's urllib downloader often hits [Errno 9].
+    attempts = (
+        (_download_dggrid9_portable, tool.get_portable_executable)
+        if _platform_key().startswith("windows")
+        else (tool.get_portable_executable, _download_dggrid9_portable)
+    )
+    errors = []
+    executable = None
+    for attempt in attempts:
         try:
-            executable = _download_portable_executable_fallback(folder)
+            executable = attempt(folder)
+            break
         except Exception as exc:
-            try:
-                executable = tool.get_portable_executable(folder)
-            except Exception as tool_exc:
-                raise QgsProcessingException(
-                    "Failed to download the portable DGGRID executable. "
-                    f"Folder: {folder}. Fallback: {exc}. dggrid4py tool: {tool_exc}"
-                ) from tool_exc
-    else:
-        try:
-            executable = tool.get_portable_executable(folder)
-        except OSError:
-            executable = _download_portable_executable_fallback(folder)
-        except Exception as exc:
-            raise QgsProcessingException(
-                "Failed to download the portable DGGRID executable. "
-                f"Folder: {folder}. Error: {exc}"
-            ) from exc
+            errors.append(f"{attempt.__name__}: {exc}")
+    if not executable:
+        raise QgsProcessingException(
+            "Failed to download the portable DGGRID 9.1 executable. "
+            f"Folder: {folder}. " + " ".join(errors)
+        )
 
     executable = os.path.abspath(executable)
     if not os.path.isfile(executable):
@@ -435,32 +397,30 @@ def generate_grid_qgis(
     dggrid_gdf = _ensure_active_geometry_qgis(dggrid_gdf)
 
     if split_antimeridian and aggregate:
-        dggrid_gdf = dggrid_gdf.dissolve(by="global_id", as_index=False)
+        dggrid_gdf, _ = _ensure_dggrid_name_column(dggrid_gdf)
+        dggrid_gdf = dggrid_gdf.dissolve(by="name", as_index=False)
         dggrid_gdf = _ensure_active_geometry_qgis(dggrid_gdf)
 
     return dggrid_gdf
 
 
-def _ensure_dggrid_global_id_column(grid_gdf):
-    """Normalize DGGRID grid output to a ``global_id`` column for joins."""
+def _ensure_dggrid_name_column(grid_gdf):
+    """Normalize DGGRID grid output to dggrid4py's ``name`` column."""
 
     gdf = grid_gdf.copy()
-    if "global_id" in gdf.columns:
-        gdf["global_id"] = gdf["global_id"].map(
-            lambda v: normalize_dggrid_cell_id(v) if v is not None else None
-        )
-        return gdf, "global_id"
-
-    for col in ("name", "seqnum"):
-        if col in gdf.columns:
-            gdf["global_id"] = gdf[col].map(
-                lambda v: normalize_dggrid_cell_id(v) if v is not None else None
+    if "name" not in gdf.columns:
+        for col in ("Name", "global_id", "seqnum"):
+            if col in gdf.columns:
+                gdf = gdf.rename(columns={col: "name"})
+                break
+        else:
+            raise ValueError(
+                "DGGRID grid output has no cell ID column (name, global_id, seqnum)."
             )
-            return gdf, "global_id"
-
-    raise ValueError(
-        "DGGRID grid output has no cell ID column (global_id, name, seqnum)."
+    gdf["name"] = gdf["name"].map(
+        lambda v: normalize_dggrid_cell_id(v) if v is not None else None
     )
+    return gdf, "name"
 
 
 def dggrid_bin_qgis(
@@ -523,7 +483,7 @@ def dggrid_bin_qgis(
         aggregate=False,
         options=options,
     )
-    grid_gdf, id_col = _ensure_dggrid_global_id_column(grid_gdf)
+    grid_gdf, id_col = _ensure_dggrid_name_column(grid_gdf)
 
     if grid_gdf.crs is None:
         grid_gdf = grid_gdf.set_crs(points_gdf.crs or "EPSG:4326")
@@ -656,9 +616,9 @@ def vector_geom_to_dggrid_gdf_qgis(
     return _ensure_active_geometry_qgis(gdf)
 
 
-def create_dggrid_instance(executable=None, feedback=None, **kwargs) -> DGGRIDv8:
+def create_dggrid_instance(executable=None, feedback=None, **kwargs) -> DGGRIDv9:
     """
-    Create a DGGRIDv8 instance (same options as vgrid notebook ``09_dggrid.ipynb``).
+    Create a DGGRIDv9 instance (same options as the vgrid library).
 
     Download uses ``tool.get_portable_executable(folder)`` with *folder* =
     ``<plugin>/dggrid`` instead of ``'.'``, which is not reliable inside QGIS.
@@ -668,7 +628,7 @@ def create_dggrid_instance(executable=None, feedback=None, **kwargs) -> DGGRIDv8
     if executable is None:
         executable = get_portable_executable(feedback=feedback)
 
-    dggrid_instance = DGGRIDv8(
+    dggrid_instance = DGGRIDv9(
         executable=executable,
         working_dir=work_dir,
         capture_logs=True,
@@ -682,7 +642,7 @@ def create_dggrid_instance(executable=None, feedback=None, **kwargs) -> DGGRIDv8
     return dggrid_instance
 
 
-_plugin_dggrid_instance: DGGRIDv8 | None = None
+_plugin_dggrid_instance: DGGRIDv9 | None = None
 
 # In-memory cache: each DGGRID subprocess is slow (~1–3s). Reuse results for repeated lookups.
 _DGGRID_LATLON_CACHE: dict = {}
@@ -758,7 +718,7 @@ def normalize_dggrid_cell_id(cell_id):
 
 
 def _dggrid_row_cell_id(row, id_col):
-    for col in (id_col, "seqnum", "global_id", "name"):
+    for col in (id_col, "name", "seqnum", "global_id"):
         if col in row.index:
             val = row[col]
             if val is not None:
@@ -944,9 +904,9 @@ def reset_plugin_dggrid_instance() -> None:
     clear_dggrid_conversion_cache()
 
 
-def get_plugin_dggrid_instance(feedback=None, force_new: bool = False) -> DGGRIDv8:
+def get_plugin_dggrid_instance(feedback=None, force_new: bool = False) -> DGGRIDv9:
     """
-    Return the single shared DGGRIDv8 instance for Generator, Viz, and other plugin code.
+    Return the single shared DGGRIDv9 instance for Generator, Viz, and other plugin code.
 
     Created on first use, or replaced when *force_new* is True (Utils → Create DGGRID Instance).
     """
@@ -986,7 +946,7 @@ def clear_dggrid_cache_files() -> tuple[list[str], list[tuple[str, str]]]:
     return removed, errors
 
 
-def create_plugin_dggrid_instance(feedback=None, **kwargs) -> DGGRIDv8:
+def create_plugin_dggrid_instance(feedback=None, **kwargs) -> DGGRIDv9:
     """Return the shared plugin instance (or create it). Pass extra *kwargs* only for a one-off instance."""
     if kwargs:
         return create_dggrid_instance(feedback=feedback, **kwargs)

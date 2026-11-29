@@ -45,7 +45,7 @@ from qgis.core import (
 from qgis.PyQt.QtGui import QIcon, QColor
 from qgis.PyQt.QtCore import QCoreApplication, Qt, QVariant
 from qgis.utils import iface
-from dggrid4py import DGGRIDv8
+from dggrid4py import DGGRIDv9
 from vgrid.utils.io import (
     validate_dggrid_type,
     validate_dggrid_resolution,
@@ -65,9 +65,9 @@ from ...settings import settings
 from ...utils.help_footer import social_links_footer
 from ...utils.crs_helper import processing_extent_wgs84
 
-# Must match DGGRIDv8 (not deprecated dggrid_runner.output_address_types v7 list).
+# Address types accepted by DGGRIDv9 (HIERNDX replaces the DGGRID 7 Z*_STRING names).
 _DGGS_TYPE_OPTIONS = list(DGGRID_TYPES.keys())
-_OUTPUT_ADDRESS_TYPE_OPTIONS = list(DGGRIDv8.output_address_types)
+_OUTPUT_ADDRESS_TYPE_OPTIONS = list(DGGRIDv9.output_address_types)
 _DEFAULT_DGGS_TYPE = "ISEA3H"
 _DEFAULT_OUTPUT_ADDRESS_TYPE = "SEQNUM"
 
@@ -298,7 +298,7 @@ class DGGRIDGen(QgsProcessingAlgorithm):
         if self.dggs_type in DGGRID_TYPES_NO_ANTIMERIDIAN:
             if self.split_antimeridian:
                 feedback.reportError(
-                    f"Split at Antimeridian is not supported for {self.dggs_type} due to the current DGGRIDv8 bugs. "
+                    f"Split at Antimeridian is not supported for {self.dggs_type} in QGIS. "
                     "Disable Split at Antimeridian or choose another DGGS type."
                 )
                 return False
@@ -371,10 +371,11 @@ class DGGRIDGen(QgsProcessingAlgorithm):
             feedback.pushInfo("No DGGRID cells generated for the given parameters.")
             return {self.OUTPUT: dest_id}
 
-        if "global_id" in dggrid_gdf.columns:
-            dggrid_gdf = dggrid_gdf.rename(columns={"global_id": self.id_field})
-        elif self.id_field not in dggrid_gdf.columns and "name" in dggrid_gdf.columns:
-            dggrid_gdf = dggrid_gdf.rename(columns={"name": self.id_field})
+        if self.id_field not in dggrid_gdf.columns:
+            for col in ("name", "seqnum", "global_id"):
+                if col in dggrid_gdf.columns:
+                    dggrid_gdf = dggrid_gdf.rename(columns={col: self.id_field})
+                    break
 
         total_cells = len(dggrid_gdf)
         feedback.pushInfo(f"Total cells to be generated: {total_cells}.")

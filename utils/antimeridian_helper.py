@@ -33,6 +33,8 @@ def geo_with_fix(
     split_antimeridian=False,
     **kwargs,
 ):
+    if dggs_type.lower() == "rhealpix":
+        return converter(cell_id, **kwargs)
     fix = resolve_fix_antimeridian(
         dggs_type, shift_antimeridian, split_antimeridian
     )

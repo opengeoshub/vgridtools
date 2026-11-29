@@ -414,18 +414,13 @@ def generate_rhealpix_grid(
     N_side = resolve_rhealpix_n_side(N_side)
     rhealpix_dggs = get_plugin_rhealpix_dggs(N_side)
     unified_geom, bbox = _unified_geom_and_bbox(qgs_features)
-    fix = _resolve_fix_antimeridian("rhealpix", shift_antimeridian, split_antimeridian)
     bbox_polygon = box(*bbox)
     bbox_center_lon = bbox_polygon.centroid.x
     bbox_center_lat = bbox_polygon.centroid.y
     seed_point = (bbox_center_lon, bbox_center_lat)
     seed_cell = rhealpix_dggs.cell_from_point(resolution, seed_point, plane=False)
     seed_cell_id = str(seed_cell)
-    seed_cell_polygon = (
-        rhealpix2geo(seed_cell_id, fix_antimeridian=fix, N_side=N_side)
-        if fix
-        else rhealpix2geo(seed_cell_id, N_side=N_side)
-    )
+    seed_cell_polygon = rhealpix2geo(seed_cell_id, N_side=N_side)
 
     intersecting_cells = {}
     if seed_cell_polygon.contains(bbox_polygon):
@@ -440,11 +435,7 @@ def generate_rhealpix_grid(
                 continue
             covered_cells.add(current_cell_id)
 
-            cell_polygon = (
-                rhealpix2geo(current_cell_id, fix_antimeridian=fix, N_side=N_side)
-                if fix
-                else rhealpix2geo(current_cell_id, N_side=N_side)
-            )
+            cell_polygon = rhealpix2geo(current_cell_id, N_side=N_side)
             if cell_polygon.intersects(bbox_polygon):
                 intersecting_cells[current_cell_id] = (current_cell, cell_polygon)
                 for _, neighbor in current_cell.neighbors(plane=False).items():
@@ -1152,9 +1143,7 @@ def generate_a5_grid(
             cell_polygon = a52geo_u64(current_cell_id, split_antimeridian=use_split)
             if full_world or cell_polygon.intersects(unified_geom):
                 intersecting_cells[current_cell_id] = cell_polygon
-                neighbors = a5.uncompact(
-                    a5.grid_disk_vertex(current_cell_id, 1), resolution
-                )
+                neighbors = a5.uncompact(a5.grid_disk_vertex(current_cell_id, 1))
                 for neighbor_id in neighbors:
                     if neighbor_id not in covered_cells:
                         queue.append(neighbor_id)
