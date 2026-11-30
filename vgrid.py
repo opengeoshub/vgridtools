@@ -81,6 +81,7 @@ from .dggsgrid.olcgrid import OLCGrid
 from .dggsgrid.geohasgrid import GeohashGrid
 from .dggsgrid.georefgrid import GEOREFGrid
 from .dggsgrid.tilecodegrid import TilecodeGrid
+from .dggsgrid.quadkeygrid import QuadkeyGrid
 from .dggsgrid.maidenheadgrid import MaidenheadGrid
 from .dggsgrid.garsgrid import GARSGrid
 from .dggsgrid.digipingrid import DIGIPINGrid
@@ -152,6 +153,7 @@ class VgridTools(object):
         self.geohashgrid = GeohashGrid(self, self.canvas, self.iface)
         self.georefgrid = GEOREFGrid(self, self.canvas, self.iface)
         self.tilecodegrid = TilecodeGrid(self, self.canvas, self.iface)
+        self.quadkeygrid = QuadkeyGrid(self, self.canvas, self.iface)
         self.maidenheadgrid = MaidenheadGrid(self, self.canvas, self.iface)
         self.garsgrid = GARSGrid(self, self.canvas, self.iface)
         self.digipingrid = DIGIPINGrid(self, self.canvas, self.iface)
@@ -736,6 +738,8 @@ class VgridTools(object):
             self.georefgrid.cleanup()
         if hasattr(self, "tilecodegrid") and self.tilecodegrid:
             self.tilecodegrid.cleanup()
+        if hasattr(self, "quadkeygrid") and self.quadkeygrid:
+            self.quadkeygrid.cleanup()
         if hasattr(self, "maidenheadgrid") and self.maidenheadgrid:
             self.maidenheadgrid.cleanup()
         if hasattr(self, "garsgrid") and self.garsgrid:
@@ -799,6 +803,7 @@ class VgridTools(object):
             ("geohashgrid", "geohash_enabled", "geohash_grid"),
             ("georefgrid", "georef_enabled", "georef_grid"),
             ("tilecodegrid", "tilecode_enabled", "tilecode_grid"),
+            ("quadkeygrid", "quadkey_enabled", "quadkey_grid"),
             ("maidenheadgrid", "maidenhead_enabled", "maidenhead_grid"),
             ("garsgrid", "gars_enabled", "gars_grid"),
             ("digipingrid", "digipin_enabled", "digipin_grid"),

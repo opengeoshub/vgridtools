@@ -47,7 +47,7 @@ from vgrid.utils.geometry import geodesic_dggs_metrics, graticule_dggs_metrics
 from .utils.rhealpix_helper import resolve_rhealpix_n_side
 from vgrid.utils.io import rhealpix_cell_from_id
 import traceback
-from vgrid.utils.antimeridian import fix_polygon
+from antimeridian import fix_polygon
 
 FORM_CLASS, _ = loadUiType(os.path.join(os.path.dirname(__file__), "ui/latlon2dggs.ui"))
 

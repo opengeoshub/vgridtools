@@ -18,7 +18,7 @@ from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtCore import QCoreApplication
 
 from ...utils.help_footer import social_links_footer
-from vgrid.utils.antimeridian import fix_shape
+from antimeridian import fix_shape
 from shapely.geometry import shape
 from qgis.core import QgsGeometry
 

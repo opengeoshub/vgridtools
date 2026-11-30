@@ -12,7 +12,7 @@ dggalgen.py
 """
 #  Need to be checked and tested
 
-from vgrid.utils.antimeridian import fix_polygon
+from antimeridian import fix_polygon
 from vgrid.utils.io import validate_dggal_resolution
 from vgrid.utils.constants import DGGAL_TYPES
 from vgrid.utils.geometry import geodesic_dggs_metrics, dggal_to_geo

@@ -22,7 +22,7 @@ import h3
 from vgrid.dggs import s2, qtm, olc, mercantile
 from vgrid.dggs.qtm import QTM_INITIAL_FACETS
 from vgrid.generator.olcgrid import olc_refine_cell
-from vgrid.utils.antimeridian import fix_polygon
+from antimeridian import fix_polygon
 from vgrid.utils.geometry import (
     dggs_cell_row,
     geodesic_dggs_metrics,

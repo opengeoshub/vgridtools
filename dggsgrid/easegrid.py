@@ -14,7 +14,7 @@ from math import log2
 from ..utils.latlon import epsg4326
 from ..settings import settings
 from vgrid.utils.io import validate_coordinate
-from vgrid.utils.antimeridian import fix_polygon
+from antimeridian import fix_polygon
 
 # EASE-DGGS helpers
 from ease_dggs.constants import levels_specs, geo_crs, ease_crs

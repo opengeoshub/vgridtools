@@ -11,7 +11,7 @@ from collections import deque
 from ..utils.latlon import epsg4326
 from ..settings import settings
 from vgrid.utils.io import validate_coordinate
-from vgrid.utils.antimeridian import fix_polygon
+from antimeridian import fix_polygon
 
 from vgrid.conversion.dggs2geo.a52geo import a52geo_u64
 from math import log2, floor

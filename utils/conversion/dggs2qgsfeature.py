@@ -31,7 +31,7 @@ import platform
 from dggal import *
 from vgrid.utils.constants import DGGAL_TYPES
 from vgrid.utils.geometry import dggal_to_geo
-from vgrid.utils.antimeridian import fix_polygon
+from antimeridian import fix_polygon
 import re
 from shapely.geometry import Polygon
 

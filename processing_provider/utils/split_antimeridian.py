@@ -19,7 +19,7 @@ from qgis.PyQt.QtCore import QCoreApplication
 
 from ...utils.help_footer import social_links_footer
 from ...utils.binning.bin_helper import apply_loaded_layer_name, set_output_layer_name
-from vgrid.utils.antimeridian import fix_shape
+from antimeridian import fix_shape
 from shapely.geometry import shape
 from qgis.core import QgsGeometry
 

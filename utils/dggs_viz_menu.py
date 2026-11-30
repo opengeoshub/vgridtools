@@ -214,6 +214,14 @@ def setup_dggs_visualization_menus(plugin) -> None:
     )
     _add_checkbox(
         viz_menu,
+        "Quadkey",
+        _icon("grid_quad.svg"),
+        _grid_toggle(
+            plugin.quadkeygrid.enable_quadkey, plugin.quadkeygrid.quadkey_grid
+        ),
+    )
+    _add_checkbox(
+        viz_menu,
         "Maidenhead",
         _icon("grid_quad.svg"),
         _grid_toggle(
