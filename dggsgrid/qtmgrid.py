@@ -18,7 +18,13 @@ from vgrid.utils.io import validate_coordinate, validate_qtm_resolution
 from vgrid.utils.geometry import get_qtm_resolution_from_scale_denominator
 
 
-class QTMGrid(QObject):
+from .cell_label import CellIdVizMixin, should_show_cell_ids
+from vgrid.conversion.latlon2dggs import latlon2qtm
+
+class QTMGrid(CellIdVizMixin, QObject):
+    _cell_id_enabled_attr = "qtm_enabled"
+    _cell_id_menu_name = "Copy QTM ID"
+
     def __init__(self, vgridtools, canvas, iface):
         super(QTMGrid, self).__init__()
         self.canvas = canvas
@@ -35,6 +41,7 @@ class QTMGrid(QObject):
         self._extentTimer.setInterval(150)
         self.canvas.extentsChanged.connect(self._onExtentsChanged)
         self._extentTimer.timeout.connect(self._refreshQTMGridOnExtent)
+        self._setup_cell_id_viz()
         self.removeMarker()
 
     def _onExtentsChanged(self):
@@ -74,7 +81,7 @@ class QTMGrid(QObject):
             ]
         )
 
-    def _add_cell_geometry(self, facet_geom, canvas_crs):
+    def _add_cell_geometry(self, facet_geom, canvas_crs, cell_id=None, show_labels=False):
         geom = QgsGeometry.fromWkt(facet_geom.wkt)
         if epsg4326 != canvas_crs:
             trans_to_canvas = QgsCoordinateTransform(
@@ -82,6 +89,8 @@ class QTMGrid(QObject):
             )
             geom.transform(trans_to_canvas)
         self.qtm_marker.addGeometry(geom, None)
+        if show_labels and cell_id is not None:
+            self._add_cell_id_annotation(cell_id, facet_geom, canvas_crs)
 
     def qtm_grid(self):
         """Draw QTM cells for the canvas extent (aligned with vgrid qtm_grid_within_bbox)."""
@@ -93,6 +102,7 @@ class QTMGrid(QObject):
 
             canvas_crs = QgsProject.instance().crs()
             scale = self.canvas.scale()
+            show_labels = should_show_cell_ids(scale)
             resolution = validate_qtm_resolution(
                 get_qtm_resolution_from_scale_denominator(
                     scale, relative_depth=8, mm_per_pixel=0.28
@@ -120,7 +130,7 @@ class QTMGrid(QObject):
                         facet_geom = qtm.constructGeometry(facet)
                         level_facets[0].append(facet)
                         if facet_geom.intersects(bbox_poly) and resolution == 1:
-                            self._add_cell_geometry(facet_geom, canvas_crs)
+                            self._add_cell_geometry(facet_geom, canvas_crs, qtm_ids[0][i] if i < len(qtm_ids[0]) else str(i + 1), show_labels)
                 else:
                     for i, parent_facet in enumerate(level_facets[lvl - 1]):
                         for j, subfacet in enumerate(qtm.divideFacet(parent_facet)):
@@ -130,12 +140,22 @@ class QTMGrid(QObject):
                                 qtm_ids[lvl].append(new_id)
                                 level_facets[lvl].append(subfacet)
                                 if lvl == resolution - 1:
-                                    self._add_cell_geometry(subfacet_geom, canvas_crs)
+                                    self._add_cell_geometry(subfacet_geom, canvas_crs, new_id, show_labels)
 
             self.canvas.refresh()
 
         except Exception:
             return
+
+
+    def _cell_id_at_lonlat(self, lon, lat):
+        scale = self.canvas.scale()
+        resolution = validate_qtm_resolution(
+            get_qtm_resolution_from_scale_denominator(
+                scale, relative_depth=8, mm_per_pixel=0.28
+            )
+        )
+        return latlon2qtm(lat, lon, resolution)
 
     def enable_qtm(self, enabled: bool):
         self.qtm_enabled = bool(enabled)
@@ -148,9 +168,11 @@ class QTMGrid(QObject):
 
     @pyqtSlot()
     def removeMarker(self):
+        self._clear_cell_id_annotations()
         self.qtm_marker.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
 
     def cleanup(self):
+        self._teardown_cell_id_viz()
         try:
             self._extentTimer.stop()
             try:

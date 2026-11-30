@@ -784,9 +784,51 @@ class VgridTools(object):
         # Settings may have changed so we need to make sure the zoomToDialog window is configured properly
         if self.latlon2DGGSDialog is not None:
             self.latlon2DGGSDialog.configure()
-        rhealpixgrid = getattr(self, "rhealpixgrid", None)
-        if rhealpixgrid is not None and rhealpixgrid.rhealpix_enabled:
-            rhealpixgrid.rhealpix_grid()
+
+        # Refresh any enabled DGGS Viz overlays (cell-ID labels, colors, width, etc.)
+        grid_refresh = [
+            ("h3grid", "h3_enabled", "h3_grid"),
+            ("a5grid", "a5_enabled", "a5_grid"),
+            ("s2grid", "s2_enabled", "s2_grid"),
+            ("rhealpixgrid", "rhealpix_enabled", "rhealpix_grid"),
+            ("isea4tgrid", "isea4t_enabled", "isea4t_grid"),
+            ("isea3hgrid", "isea3h_enabled", "isea3h_grid"),
+            ("easegrid", "ease_enabled", "ease_grid"),
+            ("qtmgrid", "qtm_enabled", "qtm_grid"),
+            ("olcgrid", "olc_enabled", "olc_grid"),
+            ("geohashgrid", "geohash_enabled", "geohash_grid"),
+            ("georefgrid", "georef_enabled", "georef_grid"),
+            ("tilecodegrid", "tilecode_enabled", "tilecode_grid"),
+            ("maidenheadgrid", "maidenhead_enabled", "maidenhead_grid"),
+            ("garsgrid", "gars_enabled", "gars_grid"),
+            ("digipingrid", "digipin_enabled", "digipin_grid"),
+            ("dggal_gnosisgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_isea3hgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_isea4rgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_isea7hgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_isea7h_z7grid", "dggal_enabled", "dggal_grid"),
+            ("dggal_isea9rgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_ivea3hgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_ivea4rgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_ivea7hgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_ivea7h_z7grid", "dggal_enabled", "dggal_grid"),
+            ("dggal_ivea9rgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_rtea3hgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_rtea4rgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_rtea7hgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_rtea7h_z7grid", "dggal_enabled", "dggal_grid"),
+            ("dggal_rtea9rgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_rhealpixgrid", "dggal_enabled", "dggal_grid"),
+            ("dggal_healpixgrid", "dggal_enabled", "dggal_grid"),
+        ]
+        for attr, enabled_attr, refresh_method in grid_refresh:
+            grid = getattr(self, attr, None)
+            if grid is not None and getattr(grid, enabled_attr, False):
+                getattr(grid, refresh_method)()
+
+        for dggrid_grid in (getattr(self, "dggrid_grids", None) or {}).values():
+            if getattr(dggrid_grid, "dggrid_enabled", False):
+                dggrid_grid.dggrid_grid()
 
     def zoomTo(self, src_crs, lat, lon):
         canvas_crs = self.canvas.mapSettings().destinationCrs()

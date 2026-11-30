@@ -19,8 +19,10 @@ from ..settings import settings
 from ..utils.dggrid_instance import (
     DGGRID_TYPES_NO_ANTIMERIDIAN,
     build_dggrid_options,
+    cached_latlon2dggrid,
     generate_grid_qgis,
     get_plugin_dggrid_instance,
+    normalize_dggrid_cell_id,
 )
 from ..utils.latlon import epsg4326
 
@@ -40,13 +42,19 @@ _DGGRID_RESOLUTION_SCALE_K = {
 }
 
 
-class DGGRIDGrid(QObject):
+from .cell_label import CellIdVizMixin, should_show_cell_ids
+
+class DGGRIDGrid(CellIdVizMixin, QObject):
+    _cell_id_enabled_attr = "dggrid_enabled"
+    _cell_id_menu_name = "Copy DGGRID ID"
+
     def __init__(self, vgridtools, canvas, iface, dggs_type: str):
         super().__init__()
         self.vgridtools = vgridtools
         self.canvas = canvas
         self.iface = iface
         self.dggs_type = dggs_type
+        self._cell_id_menu_name = f"Copy DGGRID {dggs_type} ID"
 
         self.dggrid_marker = QgsRubberBand(self.canvas, QgsWkbTypes.GeometryType.PolygonGeometry)
         self.dggrid_marker.setStrokeColor(self._grid_color())
@@ -58,6 +66,7 @@ class DGGRIDGrid(QObject):
         self._extentTimer.setInterval(150)
         self.canvas.extentsChanged.connect(self._onExtentsChanged)
         self._extentTimer.timeout.connect(self._refreshDGGRIDGridOnExtent)
+        self._setup_cell_id_viz()
         self.removeMarker()
 
     def _grid_color(self):
@@ -85,6 +94,7 @@ class DGGRIDGrid(QObject):
             canvas_extent = self.canvas.extent()
             canvas_crs = QgsProject.instance().crs()
             scale = self.canvas.scale()
+            show_labels = should_show_cell_ids(scale)
             resolution = self._resolution_from_scale(scale)
 
             if settings.zoomLevel:
@@ -149,7 +159,14 @@ class DGGRIDGrid(QObject):
                     epsg4326, canvas_crs, QgsProject.instance()
                 )
 
-            for geom in gdf.geometry:
+            id_candidates = [
+                f"dggrid_{self.dggs_type.lower()}",
+                "name",
+                "seqnum",
+                "global_id",
+            ]
+            for _, row in gdf.iterrows():
+                geom = row.geometry
                 if geom is None or geom.is_empty:
                     continue
                 try:
@@ -157,12 +174,34 @@ class DGGRIDGrid(QObject):
                     if trans_to_canvas is not None:
                         cell_geom.transform(trans_to_canvas)
                     self.dggrid_marker.addGeometry(cell_geom, None)
+                    if show_labels:
+                        cell_id = None
+                        for col in id_candidates:
+                            if col in row.index and row[col] is not None:
+                                cell_id = normalize_dggrid_cell_id(row[col])
+                                break
+                        if cell_id is not None:
+                            self._add_cell_id_annotation(cell_id, geom, canvas_crs)
                 except Exception:  # nosec B112
                     continue
 
             self.canvas.refresh()
         except Exception:
             return
+
+
+    def _cell_id_at_lonlat(self, lon, lat):
+        scale = self.canvas.scale()
+        resolution = self._resolution_from_scale(scale)
+        cell_id = cached_latlon2dggrid(
+            get_plugin_dggrid_instance(),
+            self.dggs_type,
+            lat,
+            lon,
+            resolution,
+            output_address_type="SEQNUM",
+        )
+        return normalize_dggrid_cell_id(cell_id) if cell_id is not None else None
 
     def enable_dggrid(self, enabled: bool):
         self.dggrid_enabled = bool(enabled)
@@ -175,9 +214,11 @@ class DGGRIDGrid(QObject):
 
     @pyqtSlot()
     def removeMarker(self):
+        self._clear_cell_id_annotations()
         self.dggrid_marker.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
 
     def cleanup(self):
+        self._teardown_cell_id_viz()
         try:
             self._extentTimer.stop()
             try:

@@ -24,7 +24,13 @@ from ease_dggs.dggs.grid_addressing import (
 )
 
 
-class EASEGrid(QObject):
+from .cell_label import CellIdVizMixin, should_show_cell_ids
+from vgrid.conversion.latlon2dggs import latlon2ease
+
+class EASEGrid(CellIdVizMixin, QObject):
+    _cell_id_enabled_attr = "ease_enabled"
+    _cell_id_menu_name = "Copy EASE ID"
+
     def __init__(self, vgridtools, canvas, iface):
         super(EASEGrid, self).__init__()
         self.canvas = canvas
@@ -42,6 +48,7 @@ class EASEGrid(QObject):
         self._extentTimer.setInterval(150)
         self.canvas.extentsChanged.connect(self._onExtentsChanged)
         self._extentTimer.timeout.connect(self._refreshEASEGridOnExtent)
+        self._setup_cell_id_viz()
         self.removeMarker()
 
     def _onExtentsChanged(self):
@@ -59,6 +66,7 @@ class EASEGrid(QObject):
             canvas_crs = QgsProject.instance().crs()
 
             scale = self.canvas.scale()
+            show_labels = should_show_cell_ids(scale)
             resolution = self._get_ease_resolution(scale)
             zoom = 29.1402 - log2(scale)
             if settings.zoomLevel:
@@ -147,6 +155,8 @@ class EASEGrid(QObject):
                             )
                             geom.transform(trans_to_canvas)
                         self.ease_marker.addGeometry(geom, None)
+                        if show_labels:
+                            self._add_cell_id_annotation(cell_id, poly, canvas_crs)
                     except Exception:  # nosec B112
                         continue
 
@@ -154,6 +164,12 @@ class EASEGrid(QObject):
 
         except Exception:
             return
+
+
+    def _cell_id_at_lonlat(self, lon, lat):
+        scale = self.canvas.scale()
+        resolution = self._get_ease_resolution(scale)
+        return latlon2ease(lat, lon, resolution)
 
     def enable_ease(self, enabled: bool):
         self.ease_enabled = bool(enabled)
@@ -167,6 +183,7 @@ class EASEGrid(QObject):
     def _get_ease_resolution(self, scale):
         # Map scale to zoom, then to EASE resolution within configured bounds
         zoom = 29.1402 - log2(scale)
+        res = 0
         if zoom >= 8:
             res = 0
         if zoom >= 10:
@@ -185,10 +202,12 @@ class EASEGrid(QObject):
 
     @pyqtSlot()
     def removeMarker(self):
+        self._clear_cell_id_annotations()
         self.ease_marker.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
 
     def cleanup(self):
         # Disconnect signals and delete rubber band
+        self._teardown_cell_id_viz()
         try:
             self._extentTimer.stop()
             try:

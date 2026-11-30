@@ -23,7 +23,13 @@ from ..utils.rhealpix_helper import get_plugin_rhealpix_dggs, resolve_rhealpix_n
 geod = Geod(ellps="WGS84")
 
 
-class RhealpixGrid(QObject):
+from .cell_label import CellIdVizMixin, should_show_cell_ids
+from vgrid.conversion.latlon2dggs import latlon2rhealpix
+
+class RhealpixGrid(CellIdVizMixin, QObject):
+    _cell_id_enabled_attr = "rhealpix_enabled"
+    _cell_id_menu_name = "Copy rHEALPix ID"
+
     def __init__(self, vgridtools, canvas, iface):
         super(RhealpixGrid, self).__init__()
         self.canvas = canvas
@@ -41,6 +47,7 @@ class RhealpixGrid(QObject):
         self._extentTimer.setInterval(150)
         self.canvas.extentsChanged.connect(self._onExtentsChanged)
         self._extentTimer.timeout.connect(self._refreshRhealpixGridOnExtent)
+        self._setup_cell_id_viz()
         self.removeMarker()
 
         self._rhealpix_n_side = None
@@ -65,6 +72,7 @@ class RhealpixGrid(QObject):
             rhealpix_dggs, N_side = self._ensure_rhealpix_dggs()
             canvas_extent = self.canvas.extent()
             scale = self.canvas.scale()
+            show_labels = should_show_cell_ids(scale)
             # resolution = self._get_rhealpix_resolution(scale)
             relative_depth = 8 if N_side == 2 else 5
             resolution = get_rhealpix_resolution_from_scale_denominator(
@@ -98,6 +106,8 @@ class RhealpixGrid(QObject):
                     else:
                         cell_geometry = QgsGeometry.fromWkt(cell_polygon.wkt)
                     self.rhealpix_marker.addGeometry(cell_geometry, None)
+                    if show_labels:
+                        self._add_cell_id_annotation(rhealpix_id, cell_polygon, canvas_crs)
             else:
                 # Define bbox in canvas CRS
                 canvas_extent_bbox = box(
@@ -195,11 +205,23 @@ class RhealpixGrid(QObject):
                     else:
                         cell_geometry = QgsGeometry.fromWkt(cell_polygon.wkt)
                     self.rhealpix_marker.addGeometry(cell_geometry, None)
+                    if show_labels:
+                        self._add_cell_id_annotation(cell_id, cell_polygon, canvas_crs)
 
             self.canvas.refresh()
 
         except Exception:
             return
+
+
+    def _cell_id_at_lonlat(self, lon, lat):
+        _, N_side = self._ensure_rhealpix_dggs()
+        scale = self.canvas.scale()
+        relative_depth = 8 if N_side == 2 else 5
+        resolution = get_rhealpix_resolution_from_scale_denominator(
+            scale, relative_depth=relative_depth, mm_per_pixel=0.28, N_side=N_side
+        )
+        return latlon2rhealpix(lat, lon, resolution, N_side=N_side)
 
     def enable_rhealpix(self, enabled: bool):
         self.rhealpix_enabled = bool(enabled)
@@ -226,10 +248,12 @@ class RhealpixGrid(QObject):
 
     @pyqtSlot()
     def removeMarker(self):
+        self._clear_cell_id_annotations()
         self.rhealpix_marker.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
 
     def cleanup(self):
         # Disconnect signals and delete rubber band
+        self._teardown_cell_id_viz()
         try:
             self._extentTimer.stop()
             try:

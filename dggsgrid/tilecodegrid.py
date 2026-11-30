@@ -22,7 +22,13 @@ from vgrid.utils.constants import DGGS_TYPES
 from vgrid.utils.geometry import get_tilecode_resolution_from_scale_denominator
 
 
-class TilecodeGrid(QObject):
+from .cell_label import CellIdVizMixin, should_show_cell_ids
+from vgrid.conversion.latlon2dggs import latlon2tilecode
+
+class TilecodeGrid(CellIdVizMixin, QObject):
+    _cell_id_enabled_attr = "tilecode_enabled"
+    _cell_id_menu_name = "Copy Tilecode ID"
+
     def __init__(self, vgridtools, canvas, iface):
         super(TilecodeGrid, self).__init__()
         self.canvas = canvas
@@ -40,6 +46,7 @@ class TilecodeGrid(QObject):
         self._extentTimer.setInterval(150)
         self.canvas.extentsChanged.connect(self._onExtentsChanged)
         self._extentTimer.timeout.connect(self._refreshTilecodeGridOnExtent)
+        self._setup_cell_id_viz()
         self.removeMarker()
 
     def _onExtentsChanged(self):
@@ -53,6 +60,7 @@ class TilecodeGrid(QObject):
 
             canvas_extent = self.canvas.extent()
             scale = self.canvas.scale()
+            show_labels = should_show_cell_ids(scale)
             # resolution = self._get_tilecode_resolution(scale)
             resolution = get_tilecode_resolution_from_scale_denominator(
                 scale, relative_depth=8, mm_per_pixel=0.28
@@ -128,6 +136,11 @@ class TilecodeGrid(QObject):
                     )
                     cell_geom.transform(trans)
                 self.tilecode_marker.addGeometry(cell_geom, None)
+                if show_labels:
+                    tile_id = latlon2tilecode(
+                        cell_polygon.centroid.y, cell_polygon.centroid.x, resolution
+                    )
+                    self._add_cell_id_annotation(tile_id, cell_polygon, canvas_crs)
 
             self.canvas.refresh()
 
@@ -135,6 +148,14 @@ class TilecodeGrid(QObject):
             print(e)
             traceback.print_exc()
             return
+
+
+    def _cell_id_at_lonlat(self, lon, lat):
+        scale = self.canvas.scale()
+        resolution = get_tilecode_resolution_from_scale_denominator(
+            scale, relative_depth=8, mm_per_pixel=0.28
+        )
+        return latlon2tilecode(lat, lon, resolution)
 
     def enable_tilecode(self, enabled: bool):
         self.tilecode_enabled = bool(enabled)
@@ -160,10 +181,12 @@ class TilecodeGrid(QObject):
 
     @pyqtSlot()
     def removeMarker(self):
+        self._clear_cell_id_annotations()
         self.tilecode_marker.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
 
     def cleanup(self):
         # Disconnect signals and delete rubber band
+        self._teardown_cell_id_viz()
         try:
             self._extentTimer.stop()
             try:

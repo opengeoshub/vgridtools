@@ -21,7 +21,12 @@ from vgrid.utils.constants import DGGS_TYPES
 from math import floor
 
 
-class GEOREFGrid(QObject):
+from .cell_label import CellIdVizMixin, should_show_cell_ids
+
+class GEOREFGrid(CellIdVizMixin, QObject):
+    _cell_id_enabled_attr = "georef_enabled"
+    _cell_id_menu_name = "Copy GEOREF ID"
+
     def __init__(self, vgridtools, canvas, iface):
         super(GEOREFGrid, self).__init__()
         self.canvas = canvas
@@ -39,6 +44,7 @@ class GEOREFGrid(QObject):
         self._extentTimer.setInterval(150)
         self.canvas.extentsChanged.connect(self._onExtentsChanged)
         self._extentTimer.timeout.connect(self._refreshGeorefGridOnExtent)
+        self._setup_cell_id_viz()
         self.removeMarker()
 
     def _onExtentsChanged(self):
@@ -56,6 +62,7 @@ class GEOREFGrid(QObject):
             canvas_crs = QgsProject.instance().crs()
 
             scale = self.canvas.scale()
+            show_labels = should_show_cell_ids(scale)
             resolution = self._get_georef_resolution(scale)
             # resolution = get_georef_resolution_from_scale_denominator(scale,relative_depth=2,mm_per_pixel = 0.28)
             if settings.zoomLevel:
@@ -111,11 +118,19 @@ class GEOREFGrid(QObject):
                         )
                         cell_geom.transform(trans_to_canvas)
                     self.georef_marker.addGeometry(cell_geom, None)
+                    if show_labels:
+                        self._add_cell_id_annotation(georef_id, cell_polygon, canvas_crs)
 
             self.canvas.refresh()
 
         except Exception:
             return
+
+
+    def _cell_id_at_lonlat(self, lon, lat):
+        scale = self.canvas.scale()
+        resolution = self._get_georef_resolution(scale)
+        return latlon2georef(lat, lon, resolution)
 
     def enable_georef(self, enabled: bool):
         self.georef_enabled = bool(enabled)
@@ -153,10 +168,12 @@ class GEOREFGrid(QObject):
 
     @pyqtSlot()
     def removeMarker(self):
+        self._clear_cell_id_annotations()
         self.georef_marker.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
 
     def cleanup(self):
         # Disconnect signals and delete rubber band
+        self._teardown_cell_id_viz()
         try:
             self._extentTimer.stop()
             try:

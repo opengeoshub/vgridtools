@@ -18,7 +18,13 @@ from vgrid.utils.constants import GARS_RESOLUTION_MINUTES
 from gars_field.garsgrid import GARSGrid as GARSGRID  # Ensure the correct import path
 
 
-class GARSGrid(QObject):
+from .cell_label import CellIdVizMixin, should_show_cell_ids
+from vgrid.conversion.latlon2dggs import latlon2gars
+
+class GARSGrid(CellIdVizMixin, QObject):
+    _cell_id_enabled_attr = "gars_enabled"
+    _cell_id_menu_name = "Copy GARS ID"
+
     def __init__(self, vgridtools, canvas, iface):
         super(GARSGrid, self).__init__()
         self.canvas = canvas
@@ -36,6 +42,7 @@ class GARSGrid(QObject):
         self._extentTimer.setInterval(150)
         self.canvas.extentsChanged.connect(self._onExtentsChanged)
         self._extentTimer.timeout.connect(self._refreshGARSGridOnExtent)
+        self._setup_cell_id_viz()
         self.removeMarker()
 
     def _onExtentsChanged(self):
@@ -51,6 +58,7 @@ class GARSGrid(QObject):
         canvas_crs = QgsProject.instance().crs()
 
         scale = self.canvas.scale()
+        show_labels = should_show_cell_ids(scale)
         resolution = self._get_gars_resolution(scale)
         zoom = 29.1402 - log2(scale)
         if settings.zoomLevel:
@@ -103,10 +111,20 @@ class GARSGrid(QObject):
                             )
                             cell_geometry.transform(trans)
                         self.gars_marker.addGeometry(cell_geometry, None)
+                        if show_labels:
+                            self._add_cell_id_annotation(
+                                str(gars_cell), cell_polygon, canvas_crs
+                            )
                     except Exception:  # nosec B112
                         continue
 
             self.canvas.refresh()
+
+
+    def _cell_id_at_lonlat(self, lon, lat):
+        scale = self.canvas.scale()
+        resolution = self._get_gars_resolution(scale)
+        return latlon2gars(lat, lon, resolution)
 
     def enable_gars(self, enabled: bool):
         self.gars_enabled = bool(enabled)
@@ -133,10 +151,12 @@ class GARSGrid(QObject):
 
     @pyqtSlot()
     def removeMarker(self):
+        self._clear_cell_id_annotations()
         self.gars_marker.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
 
     def cleanup(self):
         # Disconnect signals and delete rubber band
+        self._teardown_cell_id_viz()
         try:
             self._extentTimer.stop()
             try:

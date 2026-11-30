@@ -33,7 +33,13 @@ if platform.system() == "Windows":
     isea3h_dggs = Eaggr(Model.ISEA3H)
 
 
-class ISEA3HGrid(QObject):
+from .cell_label import CellIdVizMixin, should_show_cell_ids
+from vgrid.conversion.latlon2dggs import latlon2isea3h
+
+class ISEA3HGrid(CellIdVizMixin, QObject):
+    _cell_id_enabled_attr = "isea3h_enabled"
+    _cell_id_menu_name = "Copy ISEA3H ID"
+
     def __init__(self, vgridtools, canvas, iface):
         super(ISEA3HGrid, self).__init__()
         self.canvas = canvas
@@ -51,6 +57,7 @@ class ISEA3HGrid(QObject):
         self._extentTimer.setInterval(150)
         self.canvas.extentsChanged.connect(self._onExtentsChanged)
         self._extentTimer.timeout.connect(self._refreshISEA3HGridOnExtent)
+        self._setup_cell_id_viz()
         self.removeMarker()
 
     def _onExtentsChanged(self):
@@ -70,6 +77,7 @@ class ISEA3HGrid(QObject):
             canvas_crs = QgsProject.instance().crs()
 
             scale = self.canvas.scale()
+            show_labels = should_show_cell_ids(scale)
             # resolution = self._get_isea3h_resolution(scale)
             resolution = get_isea3h_resolution_from_scale_denominator(
                 scale, relative_depth=10, mm_per_pixel=0.28
@@ -100,6 +108,8 @@ class ISEA3HGrid(QObject):
                     else:
                         cell_geometry = QgsGeometry.fromWkt(cell_polygon.wkt)
                     self.isea3h_marker.addGeometry(cell_geometry, None)
+                    if show_labels:
+                        self._add_cell_id_annotation(isea3h_id, cell_polygon, canvas_crs)
             else:
                 # Define bbox in canvas CRS
                 min_lon, min_lat, max_lon, max_lat = (
@@ -156,6 +166,8 @@ class ISEA3HGrid(QObject):
                         else:
                             cell_geometry = QgsGeometry.fromWkt(cell_polygon.wkt)
                         self.isea3h_marker.addGeometry(cell_geometry, None)
+                        if show_labels:
+                            self._add_cell_id_annotation(cell_id, cell_polygon, canvas_crs)
                     except Exception:  # nosec B112
                         continue
 
@@ -163,6 +175,16 @@ class ISEA3HGrid(QObject):
 
         except Exception:
             return
+
+
+    def _cell_id_at_lonlat(self, lon, lat):
+        if platform.system() != "Windows":
+            return None
+        scale = self.canvas.scale()
+        resolution = get_isea3h_resolution_from_scale_denominator(
+            scale, relative_depth=10, mm_per_pixel=0.28
+        )
+        return latlon2isea3h(lat, lon, resolution)
 
     def enable_isea3h(self, enabled: bool):
         self.isea3h_enabled = bool(enabled)
@@ -184,10 +206,12 @@ class ISEA3HGrid(QObject):
 
     @pyqtSlot()
     def removeMarker(self):
+        self._clear_cell_id_annotations()
         self.isea3h_marker.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
 
     def cleanup(self):
         # Disconnect signals and delete rubber band
+        self._teardown_cell_id_viz()
         try:
             self._extentTimer.stop()
             try:

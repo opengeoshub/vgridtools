@@ -18,7 +18,13 @@ from vgrid.generator.olcgrid import olc_grid as olc_grid_vgrid, olc_refine_cell
 from vgrid.utils.io import validate_coordinate
 
 
-class OLCGrid(QObject):
+from .cell_label import CellIdVizMixin, should_show_cell_ids
+from vgrid.conversion.latlon2dggs import latlon2olc
+
+class OLCGrid(CellIdVizMixin, QObject):
+    _cell_id_enabled_attr = "olc_enabled"
+    _cell_id_menu_name = "Copy OLC ID"
+
     def __init__(self, vgridtools, canvas, iface):
         super(OLCGrid, self).__init__()
         self.canvas = canvas
@@ -36,6 +42,7 @@ class OLCGrid(QObject):
         self._extentTimer.setInterval(150)
         self.canvas.extentsChanged.connect(self._onExtentsChanged)
         self._extentTimer.timeout.connect(self._refreshOLCGridOnExtent)
+        self._setup_cell_id_viz()
         self.removeMarker()
 
     def olc_grid(self):
@@ -50,6 +57,7 @@ class OLCGrid(QObject):
             canvas_crs = QgsProject.instance().crs()
 
             scale = self.canvas.scale()
+            show_labels = should_show_cell_ids(scale)
             resolution = self._get_olc_resolution(scale)
             if settings.zoomLevel:
                 zoom = 29.1402 - log2(scale)
@@ -69,6 +77,10 @@ class OLCGrid(QObject):
                         )
                         geom.transform(trans_to_canvas)
                     self.olc_marker.addGeometry(geom, None)
+                    if show_labels:
+                        self._add_cell_id_annotation(
+                            base_cell.get("olc"), cell_polygon, canvas_crs
+                        )
             else:
                 min_lon, min_lat, max_lon, max_lat = (
                     canvas_extent.xMinimum(),
@@ -147,10 +159,20 @@ class OLCGrid(QObject):
                         )
                         geom.transform(trans_to_canvas)
                     self.olc_marker.addGeometry(geom, None)
+                    if show_labels:
+                        self._add_cell_id_annotation(
+                            record.get("olc"), cell_polygon, canvas_crs
+                        )
             self.canvas.refresh()
 
         except Exception:
             return
+
+
+    def _cell_id_at_lonlat(self, lon, lat):
+        scale = self.canvas.scale()
+        resolution = self._get_olc_resolution(scale)
+        return latlon2olc(lat, lon, resolution)
 
     def enable_olc(self, enabled: bool):
         self.olc_enabled = bool(enabled)
@@ -189,10 +211,12 @@ class OLCGrid(QObject):
 
     @pyqtSlot()
     def removeMarker(self):
+        self._clear_cell_id_annotations()
         self.olc_marker.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
 
     def cleanup(self):
         # Disconnect signals and delete rubber band
+        self._teardown_cell_id_viz()
         try:
             self._extentTimer.stop()
             try:

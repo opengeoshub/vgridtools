@@ -51,6 +51,8 @@ class Settings:
 
         ### General Settings ###
         self.zoomLevel = int(qset.value("/vgrid/zoomLevel", Qt.CheckState.Checked))
+        self.cellID = int(qset.value("/vgrid/cellID", Qt.CheckState.Checked))
+        self.cellIDSize = int(qset.value("/vgrid/cellIDSize", 10))
         self.gridLabel = int(qset.value("/vgrid/gridLabel", Qt.CheckState.Unchecked))
         self.persistentMarker = int(
             qset.value("/vgrid/persistentMarker", Qt.CheckState.Checked)
@@ -627,6 +629,7 @@ class SettingsWidget(QDialog, FORM_CLASS):
         self.buttonBox.button(
             QDialogButtonBox.StandardButton.RestoreDefaults
         ).clicked.connect(self.restoreDefaults)
+        self.cellIDCheckBox.toggled.connect(self.cellIDSizeSpinBox.setEnabled)
         self.readSettings()
 
     def restoreDefaults(self):
@@ -645,6 +648,9 @@ class SettingsWidget(QDialog, FORM_CLASS):
 
         ### General Settings ###
         self.zoomLevelCheckBox.setCheckState(Qt.CheckState.Checked)
+        self.cellIDCheckBox.setCheckState(Qt.CheckState.Checked)
+        self.cellIDSizeSpinBox.setValue(10)
+        self.cellIDSizeSpinBox.setEnabled(True)
         self.gridLabelCheckBox.setCheckState(Qt.CheckState.Unchecked)
         self.persistentMarkerCheckBox.setCheckState(Qt.CheckState.Checked)
         self.splitAntimeridianCheckBox.setCheckState(Qt.CheckState.Checked)
@@ -1033,6 +1039,8 @@ class SettingsWidget(QDialog, FORM_CLASS):
 
         ### General Settings ###
         qset.setValue("/vgrid/zoomLevel", int(self.zoomLevelCheckBox.checkState()))
+        qset.setValue("/vgrid/cellID", int(self.cellIDCheckBox.checkState()))
+        qset.setValue("/vgrid/cellIDSize", int(self.cellIDSizeSpinBox.value()))
         qset.setValue("/vgrid/gridLabel", int(self.gridLabelCheckBox.checkState()))
         qset.setValue(
             "/vgrid/persistentMarker", int(self.persistentMarkerCheckBox.checkState())
@@ -1700,6 +1708,9 @@ class SettingsWidget(QDialog, FORM_CLASS):
 
         ### General Settings ###
         self.zoomLevelCheckBox.setCheckState(Qt.CheckState(settings.zoomLevel))
+        self.cellIDCheckBox.setCheckState(Qt.CheckState(settings.cellID))
+        self.cellIDSizeSpinBox.setValue(settings.cellIDSize)
+        self.cellIDSizeSpinBox.setEnabled(self.cellIDCheckBox.isChecked())
         self.gridLabelCheckBox.setCheckState(Qt.CheckState(settings.gridLabel))
         self.persistentMarkerCheckBox.setCheckState(
             Qt.CheckState(settings.persistentMarker)

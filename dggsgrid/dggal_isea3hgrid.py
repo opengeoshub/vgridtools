@@ -24,7 +24,13 @@ app = Application(appGlobals=globals())
 pydggal_setup(app)
 
 
-class DGGALISEA3HGrid(QObject):
+from .cell_label import CellIdVizMixin, should_show_cell_ids
+from vgrid.conversion.latlon2dggs import latlon2dggal
+
+class DGGALISEA3HGrid(CellIdVizMixin, QObject):
+    _cell_id_enabled_attr = "dggal_enabled"
+    _cell_id_menu_name = "Copy DGGAL ISEA3H ID"
+
     def __init__(self, vgridtools, canvas, iface):
         super(DGGALISEA3HGrid, self).__init__()
         self.canvas = canvas
@@ -42,6 +48,7 @@ class DGGALISEA3HGrid(QObject):
         self._extentTimer.setInterval(150)
         self.canvas.extentsChanged.connect(self._onExtentsChanged)
         self._extentTimer.timeout.connect(self._refreshDGGALGridOnExtent)
+        self._setup_cell_id_viz()
         self.removeMarker()
 
         # Initialize DGGAL instance for isea3h type
@@ -64,6 +71,7 @@ class DGGALISEA3HGrid(QObject):
             canvas_crs = QgsProject.instance().crs()
 
             scale = self.canvas.scale()
+            show_labels = should_show_cell_ids(scale)
             resolution = self.dggrs.getLevelFromScaleDenominator(
                 scale, relativeDepth=10, mmPerPixel=0.28
             )
@@ -122,6 +130,8 @@ class DGGALISEA3HGrid(QObject):
                     else:
                         cell_geometry = QgsGeometry.fromWkt(cell_polygon.wkt)
                     self.dggal_marker.addGeometry(cell_geometry, None)
+                    if show_labels:
+                        self._add_cell_id_annotation(zone_id, cell_polygon, canvas_crs)
 
                 except Exception:  # nosec B112
                     continue
@@ -130,6 +140,14 @@ class DGGALISEA3HGrid(QObject):
 
         except Exception:
             return
+
+
+    def _cell_id_at_lonlat(self, lon, lat):
+        scale = self.canvas.scale()
+        resolution = self.dggrs.getLevelFromScaleDenominator(
+            scale, relativeDepth=10, mmPerPixel=0.28
+        )
+        return latlon2dggal(self.dggs_type, lat, lon, resolution)
 
     def enable_dggal(self, enabled: bool):
         self.dggal_enabled = bool(enabled)
@@ -152,10 +170,12 @@ class DGGALISEA3HGrid(QObject):
 
     @pyqtSlot()
     def removeMarker(self):
+        self._clear_cell_id_annotations()
         self.dggal_marker.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
 
     def cleanup(self):
         # Disconnect signals and delete rubber band
+        self._teardown_cell_id_viz()
         try:
             self._extentTimer.stop()
             try:

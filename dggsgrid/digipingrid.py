@@ -17,7 +17,12 @@ from vgrid.conversion.latlon2dggs import latlon2digipin
 from vgrid.conversion.dggs2geo.digipin2geo import digipin2geo
 
 
-class DIGIPINGrid(QObject):
+from .cell_label import CellIdVizMixin, should_show_cell_ids
+
+class DIGIPINGrid(CellIdVizMixin, QObject):
+    _cell_id_enabled_attr = "digipin_enabled"
+    _cell_id_menu_name = "Copy DIGIPIN ID"
+
     def __init__(self, vgridtools, canvas, iface):
         super(DIGIPINGrid, self).__init__()
         self.canvas = canvas
@@ -39,6 +44,7 @@ class DIGIPINGrid(QObject):
         self._extentTimer.setInterval(150)
         self.canvas.extentsChanged.connect(self._onExtentsChanged)
         self._extentTimer.timeout.connect(self._refreshDigipinGridOnExtent)
+        self._setup_cell_id_viz()
         self.removeMarker()
 
     def _onExtentsChanged(self):
@@ -56,6 +62,7 @@ class DIGIPINGrid(QObject):
             canvas_crs = QgsProject.instance().crs()
 
             scale = self.canvas.scale()
+            show_labels = should_show_cell_ids(scale)
             resolution = self._get_digipin_resolution(scale)
             zoom = 29.1402 - log2(scale)
             if settings.zoomLevel:
@@ -127,6 +134,10 @@ class DIGIPINGrid(QObject):
                             )
                             cell_geometry.transform(trans)
                         self.digipin_marker.addGeometry(cell_geometry, None)
+                        if show_labels:
+                            self._add_cell_id_annotation(
+                                digipin_id, cell_polygon, canvas_crs
+                            )
 
                     except Exception:  # nosec B110
                         # Skip cells with errors
@@ -139,6 +150,15 @@ class DIGIPINGrid(QObject):
 
         except Exception:
             return
+
+
+    def _cell_id_at_lonlat(self, lon, lat):
+        scale = self.canvas.scale()
+        resolution = self._get_digipin_resolution(scale)
+        digipin_id = latlon2digipin(lat, lon, resolution)
+        if digipin_id == "Out of Bound":
+            return None
+        return digipin_id
 
     def enable_digipin(self, enabled: bool):
         self.digipin_enabled = bool(enabled)
@@ -175,10 +195,12 @@ class DIGIPINGrid(QObject):
 
     @pyqtSlot()
     def removeMarker(self):
+        self._clear_cell_id_annotations()
         self.digipin_marker.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
 
     def cleanup(self):
         # Disconnect signals and delete rubber band
+        self._teardown_cell_id_viz()
         try:
             self._extentTimer.stop()
             try:
