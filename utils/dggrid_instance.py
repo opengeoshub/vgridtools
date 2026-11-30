@@ -22,9 +22,11 @@ DGGRID_TYPES_NO_ANTIMERIDIAN = frozenset(
         "SUPERFUND",
         "PLANETRISK",
         "ISEA4H",
-        "ISEA43H",
+        "FULLER3H",
         "FULLER4H",
         "FULLER43H",
+        "FULLER4T",
+        "FULLER4D",
         "FULLER7H",
     }
 )
