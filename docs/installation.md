@@ -2,6 +2,8 @@
 Vgrid Plugin requires the [vgrid](https://pypi.org/project/vgrid/) Python package to work properly.
 This means that before you can use the plugin, you must ensure that the vgrid package is installed in the Python environment that QGIS is using.
 
+Each release of vgridtools is generally associated with a corresponding new release of vgrid. Therefore, whenever upgrading vgridtools, you should also install the latest version of vgrid by following the instructions below.
+
 How you install vgrid depends on the type of QGIS installation you are using:
 
 ### OSGeo4W QGIS
