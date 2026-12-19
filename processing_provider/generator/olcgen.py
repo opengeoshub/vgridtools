@@ -44,7 +44,7 @@ from qgis.PyQt.QtCore import QVariant
 import os
 
 from vgrid.dggs import olc
-from vgrid.generator.olcgrid import olc_grid, olc_refine_cell
+from vgrid.generator.olcgen import olc_gen, olc_refine_cell
 from vgrid.utils.geometry import graticule_dggs_metrics
 
 from ...utils.help_footer import social_links_footer
@@ -288,7 +288,7 @@ class OLCGen(QgsProcessingAlgorithm):
             extent_bbox = box(min_lon, min_lat, max_lon, max_lat)
 
             base_resolution = 2
-            base_gdf = olc_grid(base_resolution, verbose=False)
+            base_gdf = olc_gen(base_resolution, verbose=False)
             # Step 2: Identify seed cells that intersect with the bounding box
             seed_cells = []
             for idx, base_cell in base_gdf.iterrows():

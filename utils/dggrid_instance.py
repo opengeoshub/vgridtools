@@ -363,7 +363,7 @@ def generate_grid_qgis(
     aggregate=False,
     options=None,
 ):
-    """Same logic as vgrid.generator.dggridgen.generate_grid, without pyproj set_crs."""
+    """Same logic as vgrid.generator.dggridgen.generate_gen, without pyproj set_crs."""
     from shapely.geometry import box
 
     from vgrid.utils.io import (

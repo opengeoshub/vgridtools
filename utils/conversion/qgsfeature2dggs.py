@@ -6,7 +6,7 @@ from vgrid.utils.constants import (
     ISEA3H_RES_ACCURACY_DICT,
     INITIAL_GEOHASHES,
 )
-from vgrid.generator.geohashgrid import expand_geohash_bbox
+from vgrid.generator.geohashgen import expand_geohash_bbox
 from vgrid.dggs import qtm
 from vgrid.dggs.qtm import QTM_INITIAL_FACETS
 from vgrid.conversion.dggscompact.a5compact import a5_compact
@@ -37,7 +37,7 @@ from vgrid.conversion.dggs2geo.digipin2geo import digipin2geo
 from vgrid.conversion.dggs2geo.quadkey2geo import quadkey2geo
 from vgrid.conversion.dggs2geo.tilecode2geo import tilecode2geo
 from vgrid.conversion.dggs2geo.geohash2geo import geohash2geo
-from vgrid.generator.olcgrid import olc_refine_cell
+from vgrid.generator.olcgen import olc_refine_cell
 from vgrid.conversion.dggs2geo.olc2geo import olc2geo
 from vgrid.conversion.dggs2geo.qtm2geo import qtm2geo
 from vgrid.conversion.dggs2geo.isea3h2geo import isea3h2geo
@@ -111,10 +111,10 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.shapes.dggs_cell import DggsCell
     from vgrid.dggs.eaggr.enums.model import Model
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
-    from vgrid.generator.isea4tgrid import get_isea4t_children_cells_within_bbox
+    from vgrid.generator.isea4tgen import get_isea4t_children_cells_within_bbox
     from vgrid.conversion.dggscompact.isea4tcompact import isea4t_compact
     from vgrid.conversion.dggscompact.isea3hcompact import isea3h_compact
-    from vgrid.generator.isea3hgrid import get_isea3h_children_cells_within_bbox
+    from vgrid.generator.isea3hgen import get_isea3h_children_cells_within_bbox
     from vgrid.utils.constants import ISEA3H_ACCURACY_RES_DICT
 
     isea4t_dggs = Eaggr(Model.ISEA4T)

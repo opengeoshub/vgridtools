@@ -93,7 +93,7 @@ class QTMGrid(CellIdVizMixin, QObject):
             self._add_cell_id_annotation(cell_id, facet_geom, canvas_crs)
 
     def qtm_grid(self):
-        """Draw QTM cells for the canvas extent (aligned with vgrid qtm_grid_within_bbox)."""
+        """Draw QTM cells for the canvas extent (aligned with vgrid qtm_gen_within_bbox)."""
         try:
             self.removeMarker()
             self.qtm_marker.reset(QgsWkbTypes.GeometryType.PolygonGeometry)

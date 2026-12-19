@@ -14,7 +14,7 @@ from ..settings import settings
 from math import log2
 
 # OLC imports
-from vgrid.generator.olcgrid import olc_grid as olc_grid_vgrid, olc_refine_cell
+from vgrid.generator.olcgen import olc_gen as olc_gen_vgrid, olc_refine_cell
 from vgrid.utils.io import validate_coordinate
 
 
@@ -66,7 +66,7 @@ class OLCGrid(CellIdVizMixin, QObject):
                 )
 
             base_resolution = 2
-            base_gdf = olc_grid_vgrid(base_resolution, verbose=False)
+            base_gdf = olc_gen_vgrid(base_resolution, verbose=False)
             if resolution == 2:
                 for idx, base_cell in base_gdf.iterrows():
                     cell_polygon = base_cell["geometry"]

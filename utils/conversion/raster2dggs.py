@@ -477,7 +477,7 @@ def raster2digipin(
         }
 
     def digipin_grid_gen(res, feat, fb):
-        from vgrid.generator.digipingrid import digipin_grid
+        from vgrid.generator.digipingen import digipin_gen
 
         ext = feat.extent()
         bbox = (
@@ -486,7 +486,7 @@ def raster2digipin(
             ext.xMaximum(),
             ext.yMaximum(),
         )
-        gdf = digipin_grid(res, bbox, cell_metrics=cell_metrics)
+        gdf = digipin_gen(res, bbox, cell_metrics=cell_metrics)
         return gdf_to_qgs_vector_layer(gdf, "DIGIPIN")
 
     return run_raster2(

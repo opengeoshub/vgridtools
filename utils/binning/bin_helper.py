@@ -633,7 +633,7 @@ def generate_digipin_grid_qgis(
     import geopandas as gpd
     from vgrid.conversion.dggs2geo.digipin2geo import digipin2geo
     from vgrid.dggs.digipin import digipin_resolution
-    from vgrid.generator.digipingrid import digipin_grid_ids
+    from vgrid.generator.digipingen import digipin_gen_ids
     from vgrid.utils.geometry import dggs_cell_row
     from vgrid.utils.io import validate_digipin_resolution
 
@@ -652,8 +652,8 @@ def generate_digipin_grid_qgis(
     if feedback:
         feedback.pushInfo(f"Generating DIGIPIN grid at resolution {resolution}...")
 
-    # digipin_grid() uses tqdm, which crashes in QGIS Processing (stdout is None).
-    digipin_ids = digipin_grid_ids(
+    # digipin_gen() uses tqdm, which crashes in QGIS Processing (stdout is None).
+    digipin_ids = digipin_gen_ids(
         resolution, bbox=[min_lon, min_lat, max_lon, max_lat]
     )
     records = []

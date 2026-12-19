@@ -9,7 +9,7 @@ from shapely.wkt import loads as load_wkt
 from shapely.geometry import Polygon, box, shape
 from shapely.ops import unary_union
 import a5
-from vgrid.generator.geohashgrid import expand_geohash_bbox
+from vgrid.generator.geohashgen import expand_geohash_bbox
 from qgis.core import (
     QgsVectorLayer,
     QgsFields,
@@ -21,7 +21,7 @@ from qgis.PyQt.QtCore import QVariant
 import h3
 from vgrid.dggs import s2, qtm, olc, mercantile
 from vgrid.dggs.qtm import QTM_INITIAL_FACETS
-from vgrid.generator.olcgrid import olc_refine_cell
+from vgrid.generator.olcgen import olc_refine_cell
 from antimeridian import fix_polygon
 from vgrid.utils.geometry import (
     dggs_cell_row,
@@ -58,7 +58,7 @@ if platform.system() == "Windows":
     from vgrid.dggs.eaggr.enums.shape_string_format import ShapeStringFormat
     from vgrid.conversion.dggs2geo.isea4t2geo import isea4t2geo
     from vgrid.utils.constants import ISEA4T_BASE_CELLS, ISEA4T_RES_ACCURACY_DICT
-    from vgrid.generator.isea4tgrid import (
+    from vgrid.generator.isea4tgen import (
         get_isea4t_children_cells,
         get_isea4t_children_cells_within_bbox,
     )
@@ -236,7 +236,7 @@ def _append_cell_metric_fields(fields, cell_metrics, graticule=False):
 
 
 def _h3_cell_ids_full_world(resolution):
-    """All H3 cell IDs at resolution (same path as vgrid ``h3_grid``)."""
+    """All H3 cell IDs at resolution (same path as vgrid ``h3_gen``)."""
     cells = []
     for cell in h3.get_res0_cells():
         cells.extend(h3.cell_to_children(cell, resolution))
@@ -871,7 +871,7 @@ def _olc_build_layer(records, resolution, feedback=None, cell_metrics=True):
 
 
 def generate_olc_grid(resolution, qgs_features, feedback=None, cell_metrics=True):
-    """Match ``olc_grid_within_bbox``: bbox-scoped seeds, refine, filter by resolution."""
+    """Match ``olc_gen_within_bbox``: bbox-scoped seeds, refine, filter by resolution."""
     if not qgs_features:
         raise ValueError("No features provided for OLC grid generation.")
 

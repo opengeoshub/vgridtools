@@ -47,7 +47,7 @@ from vgrid.dggs import mgrs
 from ...utils.help_footer import social_links_footer
 from ...settings import settings
 from ...utils.binning.bin_helper import apply_loaded_layer_name, set_output_layer_name
-from vgrid.generator.mgrsgrid import is_valid_gzd
+from vgrid.generator.mgrsgen import is_valid_gzd
 import json
 from shapely.geometry import shape, Polygon
 from shapely.wkt import loads
